@@ -1,0 +1,46 @@
+name: 🚀 智能自动发布 v2.0
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '发布标签'
+        required: true
+      files:
+        description: '上传文件'
+        default: ''
+  schedule:
+    - cron: '0 0 * * *' # Daily self-check/upgrade
+
+jobs:
+  smart-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write # For auto PR
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: 🔍 智能过滤 / Smart Filtering
+      run: |
+        echo "Running Smart Filter..."
+        # 1. Remove node_modules, dist, .env from index
+        git rm -r --cached node_modules/ dist/ .env 2>/dev/null || true
+        # 2. Add to gitignore
+        echo "node_modules/" >> .gitignore
+        echo "dist/" >> .gitignore
+        echo ".env" >> .gitignore
+        # 3. Check for large files (>100MB) - Simplified check
+        find . -type f -size +100M -not -path "./.git/*" -exec echo "WARNING: Large file found: {}" \;
+
+    - name: 📦 发布 / Release
+      uses: marvinpinto/action-automatic-releases@latest
+      with:
+        repo_token: ${{ secrets.GITHUB_TOKEN }}
+        automatic_release_tag: ${{ inputs.tag || 'nightly-build' }}
+        prerelease: false
+        title: "Release ${{ inputs.tag }}"
+        files: |
+          ${{ inputs.files || 'BeatFlowLab.app\ninternal/\n*' }}
+          # Fallback: BeatFlowLab.app, internal/, and general files.
